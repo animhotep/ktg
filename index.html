@@ -34,10 +34,10 @@ h1{font-weight:900;font-size:clamp(32px,6vw,52px);line-height:1.05;margin:0;flex
 .top h2{flex:1;margin:0;font-weight:900;font-size:clamp(22px,4.5vw,34px);text-align:center}
 .stage{flex:1;display:grid;place-items:center;padding:8px 0;min-height:0}
 #board{width:100%;height:100%;max-width:min(100%,82vh);background:var(--paper);border-radius:32px;box-shadow:0 8px 0 rgba(0,0,0,.12);touch-action:none;display:block}
-.bar{min-height:110px;display:flex;justify-content:center;align-items:center;gap:18px}
-.sw{width:min(26vw,104px);height:min(26vw,104px);border-radius:26px;border:6px solid #fff;box-shadow:0 6px 0 rgba(0,0,0,.18);transition:transform .15s}
+.bar{min-height:110px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px}
+.sw{width:clamp(48px,13.5vw,92px);height:clamp(48px,13.5vw,92px);border-radius:22px;border:6px solid #fff;box-shadow:0 6px 0 rgba(0,0,0,.18);transition:transform .15s}
 .sw.sel{transform:scale(1.15) translateY(-6px);border-color:var(--line)}
-.bar.ask .sw{animation:bob 1.1s ease-in-out infinite}.bar.ask .sw:nth-child(2){animation-delay:.15s}.bar.ask .sw:nth-child(3){animation-delay:.3s}
+.bar.ask .sw{animation:bob 1.1s ease-in-out infinite}.bar.ask .sw:nth-child(2n){animation-delay:.15s}.bar.ask .sw:nth-child(3n){animation-delay:.3s}
 @keyframes bob{50%{transform:translateY(-10px)}}
 .ok{width:110px;height:110px;border-radius:50%;background:#3ccf6e;box-shadow:0 6px 0 #1f9a4b;display:grid;place-items:center;animation:pop .4s}
 .ok svg{width:60px;height:60px}
@@ -51,7 +51,7 @@ h1{font-weight:900;font-size:clamp(32px,6vw,52px);line-height:1.05;margin:0;flex
 .bravo{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);font-weight:900;font-size:clamp(44px,11vw,96px);color:#fff;-webkit-text-stroke:3px var(--line);paint-order:stroke;pointer-events:none;animation:pop .5s;z-index:5;white-space:nowrap}
 .conf{position:fixed;top:-20px;width:16px;height:16px;border-radius:4px;pointer-events:none;z-index:4;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
-@media (orientation:landscape) and (min-width:700px){#play{display:none;flex-direction:row;flex-wrap:wrap}#play.on{display:grid;grid-template-columns:1fr 150px;grid-template-rows:auto 1fr}.top{grid-column:1/3}.bar{flex-direction:column;min-height:0}}
+@media (orientation:landscape) and (min-width:700px){#play{display:none;flex-direction:row;flex-wrap:wrap}#play.on{display:grid;grid-template-columns:1fr 150px;grid-template-rows:auto 1fr}.top{grid-column:1/3}.bar{display:grid;grid-template-columns:repeat(2,auto);align-content:center;min-height:0}.sw{width:60px;height:60px}}
 .mus .off{display:none}.mus.muted .off{display:inline}.mus.muted{opacity:.6}
 #board.dance{animation:dance 1.6s ease-in-out 2}
 @keyframes dance{0%,100%{transform:none}15%{transform:rotate(-6deg) scale(1.04)}35%{transform:rotate(6deg) scale(1.08)}55%{transform:rotate(-4deg) scale(1.04)}75%{transform:rotate(3deg) scale(1.06)}}
@@ -92,32 +92,47 @@ const C=(x,y,r)=>`M${x-r},${y}a${r},${r} 0 1,0 ${2*r},0a${r},${r} 0 1,0 ${-2*r},
 const E=(x,y,rx,ry)=>`M${x-rx},${y}a${rx},${ry} 0 1,0 ${2*rx},0a${rx},${ry} 0 1,0 ${-2*rx},0Z`;
 const P=(...p)=>'M'+p.map(q=>q.map(v=>Math.round(v)).join(',')).join('L')+'Z';
 const rad=d=>d*Math.PI/180;
-const sunRays=[...Array(8)].map((_,i)=>{const a=rad(i*45);return {d:P([200+102*Math.cos(a-.22),200+102*Math.sin(a-.22)],[200+172*Math.cos(a),200+172*Math.sin(a)],[200+102*Math.cos(a+.22),200+102*Math.sin(a+.22)]),c:'#ff9f1c'}});
-const star=P(...[...Array(10)].map((_,i)=>{const r=i%2?66:155,a=rad(-90+i*36);return [200+r*Math.cos(a),215+r*Math.sin(a)]}));
-const petals=[...Array(6)].map((_,i)=>{const a=rad(i*60-90);return {d:C(200+66*Math.cos(a),150+66*Math.sin(a),40),c:i%2?'#ff70a6':'#ff4d6d'}});
+const ring=(cx,cy,r1,r2,n,w,rot=0)=>[...Array(n)].map((_,i)=>{const a=rad(rot+i*360/n);return P([cx+r1*Math.cos(a-w),cy+r1*Math.sin(a-w)],[cx+r2*Math.cos(a),cy+r2*Math.sin(a)],[cx+r1*Math.cos(a+w),cy+r1*Math.sin(a+w)])}).join('');
+const star=P(...[...Array(10)].map((_,i)=>{const r=i%2?70:160,a=rad(-90+i*36);return [200+r*Math.cos(a),215+r*Math.sin(a)]}));
+const petals=[...Array(6)].map((_,i)=>{const a=rad(i*60-90);return C(200+78*Math.cos(a),155+78*Math.sin(a),46)}).join('');
 const hatch=[];for(let k=-4;k<=4;k++){hatch.push(`M${200+k*36-130},120L${200+k*36+130},380`,`M${200+k*36+130},120L${200+k*36-130},380`)}
 const eye=(x,y,r=11)=>({d:C(x,y,r),f:'#2d2640'});
+const dots=(f,...c)=>({d:c.map(([x,y,r])=>C(x,y,r)).join(''),f});
 const smile=(x1,y,x2,dy=26)=>({d:`M${x1},${y}Q${(x1+x2)/2},${y+dy} ${x2},${y}`,s:1});
+const win=(d,f='#bfefff')=>({d,f,w:6});
 
-/* t:1 traced outline · line:1 stroke only · c: natural color · deco: details shown after tracing */
+/* t:1 traced outline · line:1 stroke only · c: natural color · deco: small details, not colored by the child.
+   Every colorable part is big (roughly 90+ units of 400) so a small finger hits it easily. */
 const PICS=[
- {id:'sun',name:'Сонечко',acc:'сонечко',parts:[...sunRays,{d:C(200,200,90),c:'#ffd60a',t:1}],deco:[eye(170,185),eye(230,185),smile(165,222,235)]},
- {id:'apple',name:'Яблучко',acc:'яблучко',parts:[{d:P([194,125],[206,125],[220,68],[208,64]),c:'#9c6644'},{d:'M200,125C150,92 80,112 80,205C80,295 150,345 200,322C250,345 320,295 320,205C320,112 250,92 200,125Z',c:'#ff4d4d',t:1},{d:'M212,100C228,62 270,58 285,68C270,98 238,108 212,100Z',c:'#4cc96b'}],deco:[{d:'M120,190Q125,150 155,140',s:1,w:6,o:.5}]},
- {id:'pine',name:'Ананас',acc:'ананас',parts:[{d:'M150,170L140,110L172,140L175,70L200,125L225,70L228,140L260,110L250,170Z',c:'#4cc96b'},{d:E(200,262,82,108),c:'#ffd60a',t:1}],deco:[{d:hatch.join(''),s:1,w:5,clip:1}]},
- {id:'fish',name:'Рибка',acc:'рибку',parts:[{d:P([296,200],[362,145],[362,255]),c:'#ff9f1c',t:1},{d:'M80,200C130,115 250,115 298,200C250,285 130,285 80,200Z',c:'#4cc9f0',t:1},{d:'M170,150C185,105 230,110 245,160Z',c:'#3a6ff7'}],deco:[eye(130,190,12),smile(100,225,130,-10)]},
- {id:'star',name:'Зірочка',acc:'зірочку',parts:[{d:star,c:'#ffd60a',t:1}],deco:[eye(180,215,9),eye(220,215,9),smile(185,240,215,14)]},
- {id:'heart',name:'Сердечко',acc:'сердечко',parts:[{d:'M200,335C120,272 58,222 58,150C58,100 98,68 140,68C170,68 190,88 200,110C210,88 230,68 260,68C302,68 342,100 342,150C342,222 280,272 200,335Z',c:'#ff4d6d',t:1}],deco:[]},
- {id:'house',name:'Будиночок',acc:'будиночок',parts:[{d:P([95,200],[305,200],[305,345],[95,345]),c:'#ffd60a',t:1},{d:P([75,200],[200,85],[325,200]),c:'#ff4d4d',t:1},{d:P([175,265],[225,265],[225,345],[175,345]),c:'#9c6644'},{d:P([115,225],[160,225],[160,270],[115,270]),c:'#4cc9f0'},{d:P([240,225],[285,225],[285,270],[240,270]),c:'#4cc9f0'}],deco:[{d:C(215,307,5),f:'#2d2640'}]},
- {id:'balloon',name:'Кулька',acc:'кульку',parts:[{d:'M200,295C200,330 175,340 195,385',line:1,t:1},{d:'M200,55C272,55 302,118 302,170C302,240 242,282 200,290C158,282 98,240 98,170C98,118 128,55 200,55Z',c:'#ff70a6',t:1},{d:P([188,300],[212,300],[200,286]),c:'#ff70a6'}],deco:[{d:'M140,140Q150,100 185,92',s:1,w:7,o:.5}]},
- {id:'flower',name:'Квіточка',acc:'квіточку',parts:[{d:'M200,215L200,380',line:1,t:1},{d:'M200,325C230,285 280,288 292,302C272,333 230,338 200,325Z',c:'#4cc96b'},...petals,{d:C(200,150,38),c:'#ffd60a',t:1}],deco:[eye(187,143,6),eye(213,143,6),smile(186,160,214,12)]},
- {id:'mush',name:'Грибочок',acc:'грибочок',parts:[{d:'M160,212L240,212L250,330C250,348 150,348 150,330Z',c:'#fff1d6',t:1},{d:'M75,215C75,110 148,68 200,68C252,68 325,110 325,215Z',c:'#ff4d4d',t:1},{d:C(150,160,20),c:'#ffffff'},{d:C(245,145,24),c:'#ffffff'},{d:C(205,105,14),c:'#ffffff'}],deco:[eye(185,265,7),eye(215,265,7),smile(188,285,212,12)]},
- {id:'cat',name:'Котик',acc:'котика',parts:[{d:P([100,175],[108,70],[180,125]),c:'#ff9f1c'},{d:P([300,175],[292,70],[220,125]),c:'#ff9f1c'},{d:C(200,225,112),c:'#ff9f1c',t:1},{d:P([188,245],[212,245],[200,260]),c:'#ff70a6'}],deco:[eye(160,205,13),eye(240,205,13),{d:'M200,260Q185,285 168,272M200,260Q215,285 232,272M140,250L80,240M140,262L82,272M260,250L320,240M260,262L318,272',s:1,w:5}]},
- {id:'car',name:'Машинка',acc:'машинку',parts:[{d:'M55,265L55,205L115,195L155,140L262,140L305,195L345,205L345,265Z',c:'#3a6ff7',t:1},{d:P([165,152],[250,152],[285,195],[140,195]),c:'#bfefff'},{d:C(120,268,34),c:'#2d2640'},{d:C(280,268,34),c:'#2d2640'}],deco:[{d:C(120,268,12)+C(280,268,12),f:'#d9d9d9'}]},
+ {id:'sun',name:'Сонечко',acc:'сонечко',parts:[{d:ring(200,200,98,188,8,.3),c:'#ff9f1c'},{d:C(200,200,100),c:'#ffd60a',t:1}],deco:[eye(168,185,12),eye(232,185,12),smile(160,225,240,30)]},
+ {id:'apple',name:'Яблучко',acc:'яблучко',parts:[{d:'M200,125C150,92 75,112 75,210C75,300 150,350 200,327C250,350 325,300 325,210C325,112 250,92 200,125Z',c:'#ff4d4d',t:1},{d:'M205,112C222,45 292,38 310,55C295,105 245,122 205,112Z',c:'#4cc96b'}],deco:[{d:P([193,128],[207,128],[222,62],[208,58]),f:'#9c6644',w:5},{d:'M115,195Q120,150 155,138',s:1,w:7,o:.45}]},
+ {id:'pine',name:'Ананас',acc:'ананас',parts:[{d:'M150,170L135,105L172,138L172,62L200,118L228,62L228,138L265,105L250,170Z',c:'#4cc96b'},{d:E(200,262,90,112),c:'#ffd60a',t:1}],deco:[{d:hatch.join(''),s:1,w:5,clip:1}]},
+ {id:'fish',name:'Рибка',acc:'рибку',parts:[{d:P([292,200],[370,130],[370,270]),c:'#ff9f1c',t:1},{d:'M140,160C150,75 245,70 270,170Z',c:'#3a6ff7'},{d:'M70,200C125,105 250,105 300,200C250,295 125,295 70,200Z',c:'#4cc9f0',t:1}],deco:[eye(125,188,13),smile(95,222,130,14)]},
+ {id:'star',name:'Зірочка',acc:'зірочку',parts:[{d:star,c:'#ffd60a',t:1}],deco:[eye(178,215,10),eye(222,215,10),smile(182,242,218,16)]},
+ {id:'heart',name:'Сердечко',acc:'сердечко',parts:[{d:'M200,345C115,280 45,225 45,148C45,95 90,60 135,60C168,60 190,82 200,105C210,82 232,60 265,60C310,60 355,95 355,148C355,225 285,280 200,345Z',c:'#ff4d6d',t:1}],deco:[]},
+ {id:'house',name:'Будиночок',acc:'будиночок',parts:[{d:P([90,200],[310,200],[310,350],[90,350]),c:'#ffd60a',t:1},{d:P([65,205],[200,75],[335,205]),c:'#ff4d4d',t:1},{d:P([165,245],[240,245],[240,350],[165,350]),c:'#9c6644'}],deco:[win(P([105,225],[150,225],[150,270],[105,270])),win(P([255,225],[295,225],[295,270],[255,270])),{d:C(225,300,6),f:'#2d2640'}]},
+ {id:'balloon',name:'Кулька',acc:'кульку',parts:[{d:'M200,300C200,330 175,345 195,390',line:1,t:1},{d:'M200,45C280,45 315,115 315,170C315,245 250,290 200,298C150,290 85,245 85,170C85,115 120,45 200,45Z',c:'#ff70a6',t:1}],deco:[{d:P([188,308],[212,308],[200,292]),f:'#ff70a6',w:5},{d:'M130,140Q140,95 180,85',s:1,w:8,o:.45}]},
+ {id:'flower',name:'Квіточка',acc:'квіточку',parts:[{d:'M200,225L200,385',line:1,t:1},{d:'M200,335C232,262 310,260 328,288C300,350 238,356 200,335Z',c:'#4cc96b'},{d:petals,c:'#ff4d6d'},{d:C(200,155,50),c:'#ffd60a',t:1}],deco:[eye(184,147,7),eye(216,147,7),smile(182,168,218,14)]},
+ {id:'mush',name:'Грибочок',acc:'грибочок',parts:[{d:'M150,212L250,212L262,335C262,355 138,355 138,335Z',c:'#fff1d6',t:1},{d:'M60,218C60,105 140,58 200,58C260,58 340,105 340,218Z',c:'#ff4d4d',t:1}],deco:[dots('#fff',[140,160,22],[250,140,26],[200,95,16],[295,190,14]),eye(182,268,8),eye(218,268,8),smile(185,290,215,14)]},
+ {id:'cat',name:'Котик',acc:'котика',parts:[{d:P([95,180],[100,55],[185,120])+P([305,180],[300,55],[215,120]),c:'#ff9f1c'},{d:C(200,230,118),c:'#ff9f1c',t:1}],deco:[eye(158,205,14),eye(242,205,14),{d:P([186,245],[214,245],[200,262]),f:'#ff70a6'},{d:'M200,262Q185,288 166,275M200,262Q215,288 234,275M138,252L72,242M138,266L74,278M262,252L328,242M262,266L326,278',s:1,w:5}]},
+ {id:'car',name:'Машинка',acc:'машинку',parts:[{d:'M45,275L45,205L110,195L150,110L268,110L312,195L355,205L355,275Z',c:'#3a6ff7',t:1},{d:P([162,124],[256,124],[292,192],[132,192]),c:'#bfefff'},{d:C(120,278,40)+C(280,278,40),c:'#2d2640'}],deco:[{d:C(120,278,13)+C(280,278,13),f:'#d9d9d9'}]},
+ {id:'tree',name:'Деревце',acc:'деревце',parts:[{d:P([172,255],[228,255],[240,375],[160,375]),c:'#9c6644',t:1},{d:'M115,262C50,262 45,175 98,158C88,92 160,52 200,80C240,52 312,92 302,158C355,175 350,262 285,262Z',c:'#4cc96b',t:1}],deco:[dots('#ff4d4d',[140,200,14],[230,140,14],[260,215,14],[185,230,14])]},
+ {id:'bug',name:'Божа корівка',acc:'божу корівку',parts:[{d:C(200,105,58),c:'#2d2640'},{d:C(200,235,130),c:'#ff4d4d',t:1}],deco:[{d:'M200,108L200,362',s:1,w:6},dots('#2d2640',[140,200,22],[260,200,22],[130,285,18],[270,285,18]),eye(178,88,10),eye(222,88,10),{d:C(178,88,10)+C(222,88,10),f:'#fff'},{d:C(180,90,5)+C(224,90,5),f:'#2d2640'}]},
+ {id:'turtle',name:'Черепаха',acc:'черепаху',parts:[{d:E(115,262,38,26)+E(255,262,38,26),c:'#4cc96b'},{d:C(325,215,45),c:'#4cc96b'},{d:'M60,250C60,120 300,120 300,250Z',c:'#9c6644',t:1}],deco:[{d:'M120,250L140,185L220,185L240,250M140,185L180,148L220,185',s:1,w:6},eye(338,205,9),smile(318,228,350,12)]},
+ {id:'chick',name:'Курча',acc:'курча',parts:[{d:P([288,195],[368,228],[288,262]),c:'#ff9f1c'},{d:C(200,235,112),c:'#ffd60a',t:1},{d:'M115,240C115,190 195,190 220,248C195,300 125,295 115,240Z',c:'#ff9f1c'}],deco:[eye(250,200,12),{d:'M170,348L160,380M170,348L180,380M230,348L220,380M230,348L240,380',s:1,w:7}]},
+ {id:'ice',name:'Морозиво',acc:'морозиво',parts:[{d:P([125,210],[275,210],[200,382]),c:'#ff9f1c',t:1},{d:'M108,218C92,150 135,82 200,82C265,82 308,150 292,218Z',c:'#ff70a6',t:1}],deco:[{d:'M150,225L230,320M190,225L250,290M230,225L262,262M250,225L170,320M210,225L150,290M170,225L138,262',s:1,w:5,clip:0},{d:C(200,70,22),f:'#ff4d4d',w:5}]},
+ {id:'rocket',name:'Ракета',acc:'ракету',parts:[{d:P([140,210],[78,320],[140,300])+P([260,210],[322,320],[260,300]),c:'#ff4d4d'},{d:'M155,305L245,305C245,345 220,372 200,390C180,372 155,345 155,305Z',c:'#ff9f1c'},{d:'M200,30C265,85 275,180 262,305L138,305C125,180 135,85 200,30Z',c:'#4cc9f0',t:1}],deco:[win(C(200,150,32)),{d:'M150,245L250,245',s:1,w:6}]},
+ {id:'boat',name:'Кораблик',acc:'кораблик',parts:[{d:P([212,60],[212,250],[330,250]),c:'#ffd60a',t:1},{d:P([188,95],[188,250],[90,250]),c:'#ff70a6'},{d:'M50,265L350,265L305,345L95,345Z',c:'#ff4d4d',t:1}],deco:[{d:'M200,55L200,265',s:1,w:7},{d:'M40,370Q70,350 100,370T160,370T220,370T280,370T340,370',s:1,w:6,o:.5}]},
+ {id:'berry',name:'Полуниця',acc:'полуницю',parts:[{d:'M200,365C125,335 68,240 80,168C92,118 150,120 200,138C250,120 308,118 320,168C332,240 275,335 200,365Z',c:'#ff4d4d',t:1},{d:'M110,148L140,90L178,125L200,68L222,125L260,90L290,148C245,172 155,172 110,148Z',c:'#4cc96b'}],deco:[dots('#ffe27a',[140,200,6],[200,195,6],[260,200,6],[165,250,6],[235,250,6],[200,300,6],[125,260,5],[275,260,5])]},
+ {id:'umbrella',name:'Парасолька',acc:'парасольку',parts:[{d:'M200,222L200,345C200,378 155,378 155,348',line:1,t:1},{d:'M45,222C45,118 125,62 200,62C275,62 355,118 355,222C330,198 300,198 278,222C252,198 225,198 200,222C175,198 148,198 122,222C100,198 70,198 45,222Z',c:'#9b5de5',t:1}],deco:[{d:'M200,62Q165,140 122,222M200,62Q235,140 278,222',s:1,w:5}]},
+ {id:'snow',name:'Сніговик',acc:'сніговика',parts:[{d:C(200,292,92),c:'#bfefff',t:1},{d:C(200,150,68),c:'#bfefff',t:1},{d:P([140,95],[260,95],[260,80],[235,80],[235,22],[165,22],[165,80],[140,80]),c:'#2d2640'}],deco:[eye(178,138,9),eye(222,138,9),{d:P([200,155],[200,175],[250,165]),f:'#ff9f1c',w:4},dots('#2d2640',[200,255,9],[200,295,9],[200,335,9])]},
+ {id:'bunny',name:'Зайчик',acc:'зайчика',parts:[{d:E(155,105,32,85)+E(245,105,32,85),c:'#ffffff'},{d:C(200,245,110),c:'#ffffff',t:1}],deco:[{d:E(155,110,14,55)+E(245,110,14,55),f:'#ff70a6'},eye(160,225,13),eye(240,225,13),{d:E(200,260,14,10),f:'#ff70a6'},{d:'M200,270Q185,292 168,280M200,270Q215,292 232,280M140,265L80,255M140,278L82,290M260,265L320,255M260,278L318,290',s:1,w:5}]},
+ {id:'melon',name:'Кавун',acc:'кавун',parts:[{d:'M40,150A160,160 0 0,0 360,150Z',c:'#4cc96b',t:1},{d:'M78,150A122,122 0 0,0 322,150Z',c:'#ff4d6d'}],deco:[{d:'M140,190l8,16l-16,0z M200,200l8,16l-16,0z M260,190l8,16l-16,0z M170,240l8,16l-16,0z M230,240l8,16l-16,0z',f:'#2d2640'}]},
 ];
 const PALETTE=['#ff4d4d','#ff9f1c','#ffd60a','#4cc96b','#4cc9f0','#3a6ff7','#9b5de5','#ff70a6','#9c6644','#2d2640'];
 
 const $=id=>document.getElementById(id);
-const store={get(){try{return JSON.parse(localStorage.getItem('tg-fills')||'{}')}catch(e){return {}}},set(v){try{localStorage.setItem('tg-fills',JSON.stringify(v))}catch(e){}}};
+const store={get(){try{return JSON.parse(localStorage.getItem('tg-fills2')||'{}')}catch(e){return {}}},set(v){try{localStorage.setItem('tg-fills2',JSON.stringify(v))}catch(e){}}};
 let saved=store.get();
 
 /* ---------- sound & voice ---------- */
@@ -140,9 +155,9 @@ function musicTick(){
   const t=ac.currentTime+.05,beat=.32;
   for(let i=0;i<4;i++){
     const n=MEL[(step+i)%MEL.length];
-    note(mf(n),t+i*beat,.45,.07,'triangle');
-    if((step+i)%4===0)note(mf(BASS[((step+i)/4|0)%BASS.length]),t+i*beat,1.1,.06,'sine');
-    if((step+i)%2===1)note(mf(n+12),t+i*beat,.2,.015,'sine');
+    note(mf(n),t+i*beat,.45,.16,'triangle');
+    if((step+i)%4===0)note(mf(BASS[((step+i)/4|0)%BASS.length]),t+i*beat,1.1,.14,'sine');
+    if((step+i)%2===1)note(mf(n+12),t+i*beat,.2,.04,'sine');
   }
   step=(step+4)%MEL.length;
 }
@@ -150,9 +165,9 @@ function music(on){
   musicOn=on;try{localStorage.setItem('tg-music',on?'on':'off')}catch(e){}
   document.querySelectorAll('.mus').forEach(b=>b.classList.toggle('muted',!on));
   clearInterval(musicTimer);musicTimer=null;
-  if(on&&ac){if(!musicBus){musicBus=ac.createGain();musicBus.gain.value=.8;musicBus.connect(ac.destination)}musicTick();musicTimer=setInterval(musicTick,1280)}
+  if(on&&ac){if(!musicBus){musicBus=ac.createGain();musicBus.gain.value=1;musicBus.connect(ac.destination)}musicTick();musicTimer=setInterval(musicTick,1280)}
 }
-function duck(ms){if(!musicBus)return;const t=ac.currentTime;musicBus.gain.cancelScheduledValues(t);musicBus.gain.setValueAtTime(.15,t);musicBus.gain.linearRampToValueAtTime(.8,t+ms/1000)}
+function duck(ms){if(!musicBus)return;const t=ac.currentTime;musicBus.gain.cancelScheduledValues(t);musicBus.gain.setValueAtTime(.3,t);musicBus.gain.linearRampToValueAtTime(1,t+ms/1000)}
 const unlock=e=>{if(e.target.closest&&e.target.closest('.mus'))return;const first=!ac;audio();if(first&&musicOn)music(true)};
 ['touchstart','touchend','pointerdown','mousedown'].forEach(t=>document.addEventListener(t,unlock,{capture:true,passive:true}));
 document.querySelectorAll('.mus').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();audio();music(!musicOn)}));
@@ -165,7 +180,7 @@ function say(t){try{if(!ukVoice)return;speechSynthesis.cancel();const u=new Spee
 
 /* ---------- drawing helpers ---------- */
 const el=(tag,attrs={},parent)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e};
-function decoMarkup(d,clipPrefix){const clip=d.clip!=null?` clip-path="url(#${clipPrefix}${d.clip})"`:'';return d.f?`<path d="${d.d}" fill="${d.f}"${clip}/>`:`<path d="${d.d}" fill="none" stroke="#2d2640" stroke-width="${d.w||6}" stroke-linecap="round" opacity="${d.o||1}"${clip}/>`}
+function decoMarkup(d,clipPrefix){const clip=d.clip!=null?` clip-path="url(#${clipPrefix}${d.clip})"`:'';return d.f?`<path d="${d.d}" fill="${d.f}"${d.w?` stroke="#2d2640" stroke-width="${d.w}" stroke-linejoin="round"`:''}${clip}/>`:`<path d="${d.d}" fill="none" stroke="#2d2640" stroke-width="${d.w||6}" stroke-linecap="round" opacity="${d.o||1}"${clip}/>`}
 function preview(p,fills){
   const cp='pv'+p.id;
   let s=`<defs>${p.parts.map((q,i)=>`<clipPath id="${cp}${i}"><path d="${q.d}"/></clipPath>`).join('')}</defs>`;
@@ -299,7 +314,7 @@ function nextRegion(first){
   if(!r){finishColor();return}
   r.f.classList.add('cur');
   G.color=null;G.painted=0;
-  const others=PALETTE.filter(c=>c!==r.c).sort(()=>Math.random()-.5).slice(0,2);
+  const others=PALETTE.filter(c=>c!==r.c).sort(()=>Math.random()-.5).slice(0,5);
   const opts=[r.c,...others].sort(()=>Math.random()-.5);
   bar.className='bar ask';
   bar.innerHTML=opts.map(c=>`<button class="sw" style="background:${c}" data-c="${c}" aria-label="Колір"></button>`).join('');
