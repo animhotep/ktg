@@ -8,7 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffe27a,#25204f);--ink:light-dark(#2d2640,#fff7e0);--card:light-dark(#fff,#363074);--paper:light-dark(#fffdf6,#fffdf6);--acc:#ff4d6d;--line:#2d2640}
+:root{--bg:#ffe27a;--ink:#2d2640;--card:#fff;--paper:#fffdf6;--acc:#ff4d6d;--line:#2d2640}
+@supports (color:light-dark(#000,#fff)){:root{color-scheme:light dark;--bg:light-dark(#ffe27a,#25204f);--ink:light-dark(#2d2640,#fff7e0);--card:light-dark(#fff,#363074)}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{height:100%}
@@ -152,7 +153,8 @@ function music(on){
   if(on&&ac){if(!musicBus){musicBus=ac.createGain();musicBus.gain.value=.8;musicBus.connect(ac.destination)}musicTick();musicTimer=setInterval(musicTick,1280)}
 }
 function duck(ms){if(!musicBus)return;const t=ac.currentTime;musicBus.gain.cancelScheduledValues(t);musicBus.gain.setValueAtTime(.15,t);musicBus.gain.linearRampToValueAtTime(.8,t+ms/1000)}
-document.addEventListener('pointerdown',e=>{if(e.target.closest('.mus'))return;const first=!ac;audio();if(first&&musicOn)music(true)},{capture:true});
+const unlock=e=>{if(e.target.closest&&e.target.closest('.mus'))return;const first=!ac;audio();if(first&&musicOn)music(true)};
+['touchstart','touchend','pointerdown','mousedown'].forEach(t=>document.addEventListener(t,unlock,{capture:true,passive:true}));
 document.querySelectorAll('.mus').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();audio();music(!musicOn)}));
 music(musicOn);
 
@@ -234,7 +236,8 @@ function placePen(at){
   G.pen.setAttribute('transform',`translate(${q.x},${q.y})`);
 }
 
-function toSvg(e){const m=board.getScreenCTM();if(!m)return {x:0,y:0};const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());return {x:p.x,y:p.y}}
+const SP=board.createSVGPoint();
+function toSvg(e){const m=board.getScreenCTM();if(!m)return {x:0,y:0};SP.x=e.clientX;SP.y=e.clientY;const p=SP.matrixTransform(m.inverse());return {x:p.x,y:p.y}}
 
 function dashes(t){
   // covered samples -> dash pattern starting at the first covered spot (dashoffset), so no stray dot at the path start
@@ -315,7 +318,7 @@ bar.addEventListener('click',e=>{
   if(e.target.closest('.ok')){sfx.pop();show('home');renderHome()}
 });
 
-function inRegion(r,pt){try{return r.f.isPointInFill(new DOMPoint(pt.x,pt.y))}catch(e){return true}}
+function inRegion(r,pt){try{if(!r.f.isPointInFill)return true;const q=board.createSVGPoint();q.x=pt.x;q.y=pt.y;return r.f.isPointInFill(q)}catch(e){return true}}
 
 function paintMove(pt){
   const r=G.regs[G.ri];if(!r||!G.color)return;
@@ -351,32 +354,71 @@ function finishColor(){
   bar.innerHTML='<button class="ok" aria-label="Готово"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>';
 }
 
-board.addEventListener('pointerdown',e=>{
+/* ---------- input: touch events (tablets, phones) + pointer/mouse (desktop) ---------- */
+function onDown(src){
   if(!G)return;audio();
-  try{board.setPointerCapture(e.pointerId)}catch(_){}
   G.down=true;G.moved=0;G.stroke=null;G.tlast=null;
-  const pt=toSvg(e);
+  const pt=toSvg(src);
   if(G.mode==='trace')traceMove(pt);
   else if(G.mode==='color'){if(!G.color){bar.className='bar ask';return}paintMove(pt)}
-});
-board.addEventListener('pointermove',e=>{
+}
+function onMove(src){
   if(!G||!G.down)return;
-  const list=e.getCoalescedEvents?e.getCoalescedEvents():[e];
-  for(const ev of (list.length?list:[e])){
-    const pt=toSvg(ev);
-    if(G.mode==='trace')traceMove(pt);
-    else if(G.mode==='color')paintMove(pt);
-  }
-});
-const up=e=>{
+  const pt=toSvg(src);
+  if(G.mode==='trace')traceMove(pt);
+  else if(G.mode==='color')paintMove(pt);
+}
+function onUp(src){
   if(!G)return;
-  if(G.mode==='color'&&G.down&&G.color&&G.moved<8){
-    const r=G.regs[G.ri];if(r&&inRegion(r,toSvg(e)))fillRegion();
+  if(src&&G.mode==='color'&&G.down&&G.color&&G.moved<8){
+    const r=G.regs[G.ri];if(r&&inRegion(r,toSvg(src)))fillRegion();
   }
-  if(G){G.down=false;G.stroke=null;if(G.mode==='trace')placePen()}
+  G.down=false;G.stroke=null;if(G.mode==='trace')placePen();
+}
+
+// Touch: follow only the first finger, so a resting palm or a second finger doesn't disturb drawing.
+let touchId=null;
+const findTouch=list=>{for(let i=0;i<list.length;i++)if(list[i].identifier===touchId)return list[i];return null};
+board.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  if(touchId!==null)return;
+  const t=e.changedTouches[0];touchId=t.identifier;onDown(t);
+},{passive:false});
+board.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  const t=findTouch(e.changedTouches);if(t)onMove(t);
+},{passive:false});
+const touchEnd=e=>{
+  e.preventDefault();
+  const t=findTouch(e.changedTouches);if(!t)return;
+  touchId=null;onUp(e.type==='touchend'?t:null);
 };
-board.addEventListener('pointerup',up);
-board.addEventListener('pointercancel',()=>{if(G){G.down=false;G.stroke=null}});
+board.addEventListener('touchend',touchEnd,{passive:false});
+board.addEventListener('touchcancel',touchEnd,{passive:false});
+
+// Pointer events for mouse and pen; touch-type pointers are left to the touch handlers above.
+const viaTouch=e=>e.pointerType==='touch'&&'ontouchstart' in window;
+if(window.PointerEvent){
+  board.addEventListener('pointerdown',e=>{
+    if(viaTouch(e))return;
+    try{board.setPointerCapture(e.pointerId)}catch(_){}
+    onDown(e);
+  });
+  board.addEventListener('pointermove',e=>{
+    if(viaTouch(e)||!G||!G.down)return;
+    const list=e.getCoalescedEvents?e.getCoalescedEvents():[];
+    (list.length?list:[e]).forEach(onMove);
+  });
+  board.addEventListener('pointerup',e=>{if(!viaTouch(e))onUp(e)});
+  board.addEventListener('pointercancel',e=>{if(!viaTouch(e))onUp(null)});
+}else{
+  board.addEventListener('mousedown',onDown);
+  window.addEventListener('mousemove',onMove);
+  window.addEventListener('mouseup',e=>{if(G&&G.down)onUp(e)});
+}
+// No page scrolling, rubber-banding or pinch-zoom while playing.
+document.addEventListener('touchmove',e=>{if($('play').classList.contains('on'))e.preventDefault()},{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault());
 board.addEventListener('contextmenu',e=>e.preventDefault());
 
 $('skip').addEventListener('click',()=>{
