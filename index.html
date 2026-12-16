@@ -208,47 +208,72 @@ function start(p){
     el('path',{d,fill:'none',stroke:'#2d2640','stroke-opacity':.45,'stroke-width':7,'stroke-dasharray':'0 16','stroke-linecap':'round'},tr);
     const done=el('path',{d,fill:'none',stroke:'#2d2640','stroke-width':8,'stroke-linecap':'round','stroke-linejoin':'round'},tr);
     const len=done.getTotalLength();
-    done.setAttribute('stroke-dasharray',`0 ${len+10}`);
+    done.setAttribute('visibility','hidden');
     const pts=[];for(let s=0;s<=len;s+=4){const q=done.getPointAtLength(s);pts.push({x:q.x,y:q.y,s})}
-    return {done,len,pts,k:0};
+    return {done,len,pts,hits:0,ok:false};
   });
   const ring=el('circle',{r:20,fill:'none',stroke:'#ff4d6d','stroke-width':6,class:'ring','pointer-events':'none'},board);
   const pen=el('g',{'pointer-events':'none'},board);
   pen.innerHTML='<g transform="rotate(28) scale(.85)"><path d="M0,0L-11,-24L11,-24Z" fill="#ffd1a8" stroke="#2d2640" stroke-width="3" stroke-linejoin="round"/><path d="M0,0L-4,-9L4,-9Z" fill="#5b7cff"/><rect x="-13" y="-96" width="26" height="74" rx="6" fill="#5b7cff" stroke="#2d2640" stroke-width="3"/><rect x="-13" y="-46" width="26" height="9" fill="#ffd60a"/><rect x="-13" y="-80" width="26" height="9" fill="#ffd60a"/></g>';
-  G={p,pic,tr,ring,pen,traces,ti:0,regs,ri:0,color:null,painted:0,fills:[],mode:'trace',down:false,last:null,stroke:null,moved:0};
+  G={p,pic,tr,ring,pen,traces,regs,ri:0,color:null,painted:0,fills:[],mode:'trace',down:false,last:null,stroke:null,moved:0};
   $('title').textContent='Обведи '+p.acc;
   bar.innerHTML='';
   placePen();
   setTimeout(()=>say('Обведи '+p.acc),250);
 }
 
-function placePen(){
-  const t=G.traces[G.ti];if(!t)return;
-  const q=t.pts[t.k];
+function placePen(at){
+  // pen follows the finger (snapped to the line when close); the ring marks where to continue
+  if(at){G.pen.setAttribute('transform',`translate(${at.x},${at.y})`);G.ring.style.display='none';return}
+  const t=G.traces.find(t=>!t.ok);if(!t)return;
+  const n=t.pts.length;
+  let j=t.pts.findIndex((q,i)=>!q.hit&&t.pts[(i-1+n)%n].hit);
+  if(j<0)j=t.pts.findIndex(q=>!q.hit);
+  const q=t.pts[Math.max(0,j)];
+  G.ring.style.display='';G.ring.setAttribute('cx',q.x);G.ring.setAttribute('cy',q.y);
   G.pen.setAttribute('transform',`translate(${q.x},${q.y})`);
-  G.ring.setAttribute('cx',q.x);G.ring.setAttribute('cy',q.y);
 }
 
 function toSvg(e){const m=board.getScreenCTM();if(!m)return {x:0,y:0};const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());return {x:p.x,y:p.y}}
 
-function traceMove(pt){
-  const t=G.traces[G.ti];if(!t)return;
-  let best=-1,bd=62*62;
-  const end=Math.min(t.pts.length-1,t.k+30);
-  for(let j=t.k;j<=end;j++){const q=t.pts[j],dx=q.x-pt.x,dy=q.y-pt.y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=j}}
-  if(best>t.k){
-    if(Math.floor(best/6)>Math.floor(t.k/6))sfx.tick();
-    t.k=best;
-    const s=t.pts[t.k].s;
-    t.done.setAttribute('stroke-dasharray',`${s} ${t.len+10}`);
-    if(t.k>=t.pts.length-2){
-      t.done.setAttribute('stroke-dasharray','none');
-      sfx.ding();
-      G.ti++;
-      if(G.ti>=G.traces.length){finishTrace();return}
+function dashes(t){
+  // covered samples -> dash pattern starting at the first covered spot (dashoffset), so no stray dot at the path start
+  const segs=[];let run=null;
+  for(const q of t.pts){if(q.hit){if(run)run[1]=q.s;else run=[q.s,q.s]}else if(run){segs.push(run);run=null}}
+  if(run)segs.push(run);
+  if(!segs.length)return null;
+  const a=[];let pos=Math.max(0,segs[0][0]-2.5);const off=pos;
+  segs.forEach(([x,y],i)=>{const s0=Math.max(pos,x-2.5),s1=Math.min(t.len,y+2.5);if(i)a.push(s0-pos);a.push(s1-s0);pos=s1});
+  a.push(t.len+10);
+  return {d:a.map(v=>v.toFixed(1)).join(' '),off};
+}
+
+const R2=32*32;
+function traceAt(pt){
+  let snap=null,sd=48*48,changed=false;
+  for(const t of G.traces){
+    if(t.ok)continue;
+    let ch=false;
+    for(const q of t.pts){
+      const dx=q.x-pt.x,dy=q.y-pt.y,d=dx*dx+dy*dy;
+      if(d<sd){sd=d;snap=q}
+      if(d<R2&&!q.hit){q.hit=1;t.hits++;ch=true}
     }
-    placePen();
+    if(ch){
+      changed=true;
+      if(t.hits/t.pts.length>=.9){t.ok=true;t.done.removeAttribute('visibility');t.done.setAttribute('stroke-dasharray','none');t.done.removeAttribute('stroke-dashoffset');sfx.ding()}
+      else{const r=dashes(t);if(r){t.done.removeAttribute('visibility');t.done.setAttribute('stroke-dasharray',r.d);t.done.setAttribute('stroke-dashoffset',-r.off)}}
+    }
   }
+  if(changed&&Math.random()<.35)sfx.tick();
+  placePen(snap||pt);
+}
+
+function traceMove(pt){
+  const a=G.tlast||pt,d=Math.hypot(pt.x-a.x,pt.y-a.y),n=Math.max(1,Math.ceil(d/6));
+  for(let i=1;i<=n;i++)traceAt({x:a.x+(pt.x-a.x)*i/n,y:a.y+(pt.y-a.y)*i/n});
+  G.tlast=pt;
+  if(G.traces.every(t=>t.ok))finishTrace();
 }
 
 function finishTrace(){
@@ -329,7 +354,7 @@ function finishColor(){
 board.addEventListener('pointerdown',e=>{
   if(!G)return;audio();
   try{board.setPointerCapture(e.pointerId)}catch(_){}
-  G.down=true;G.moved=0;G.stroke=null;
+  G.down=true;G.moved=0;G.stroke=null;G.tlast=null;
   const pt=toSvg(e);
   if(G.mode==='trace')traceMove(pt);
   else if(G.mode==='color'){if(!G.color){bar.className='bar ask';return}paintMove(pt)}
@@ -348,7 +373,7 @@ const up=e=>{
   if(G.mode==='color'&&G.down&&G.color&&G.moved<8){
     const r=G.regs[G.ri];if(r&&inRegion(r,toSvg(e)))fillRegion();
   }
-  if(G)G.down=false;if(G)G.stroke=null;
+  if(G){G.down=false;G.stroke=null;if(G.mode==='trace')placePen()}
 };
 board.addEventListener('pointerup',up);
 board.addEventListener('pointercancel',()=>{if(G){G.down=false;G.stroke=null}});
@@ -356,7 +381,7 @@ board.addEventListener('contextmenu',e=>e.preventDefault());
 
 $('skip').addEventListener('click',()=>{
   if(!G)return;sfx.pop();
-  if(G.mode==='trace'){G.traces.forEach(t=>t.done.setAttribute('stroke-dasharray','none'));G.ti=G.traces.length;finishTrace()}
+  if(G.mode==='trace'){G.traces.forEach(t=>{t.ok=true;t.done.removeAttribute('visibility');t.done.setAttribute('stroke-dasharray','none')});finishTrace()}
   else if(G.mode==='color'){G.color=G.color||G.regs[G.ri].c;fillRegion()}
 });
 
